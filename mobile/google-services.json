@@ -23,25 +23,6 @@
           "other_platform_oauth_client": []
         }
       }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:253550276559:android:5e0dc1c1a44b4e739e6cba",
-        "android_client_info": {
-          "package_name": "com.tvkontrol.tv"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyDLBrUyIUlyHSR0Uw-WW5J5N2vW6WhUA7Q"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
     }
   ],
   "configuration_version": "1"
