@@ -13,6 +13,8 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.content.res.ColorStateList
 import android.widget.TextView
 
 /**
@@ -55,6 +57,18 @@ class BlockOverlay(private val ctx: Context) {
         )
         titleView = text(title, 34f, Color.WHITE, bold = true).also { column.addView(it) }
         subtitleView = text(subtitle, 20f, Color.rgb(170, 170, 170)).also { column.addView(it) }
+        val spinnerPx = (40 * ctx.resources.displayMetrics.density).toInt()
+        column.addView(
+            ProgressBar(ctx).apply {
+                isIndeterminate = true
+                indeterminateTintList = ColorStateList.valueOf(Color.rgb(200, 200, 200))
+            },
+            LinearLayout.LayoutParams(spinnerPx, spinnerPx).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = spinnerPx / 2
+                bottomMargin = spinnerPx / 2
+            },
+        )
         column.addView(text("Kode kesalahan: NET-0x1F", 14f, Color.rgb(110, 110, 110)))
         frame.addView(
             column,
