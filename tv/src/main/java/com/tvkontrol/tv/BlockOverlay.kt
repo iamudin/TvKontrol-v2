@@ -11,11 +11,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Full-screen black screen drawn above every app. It swallows remote-control
+ * Full-screen "no network" screen drawn above every app, so the block looks
+ * like a connection problem rather than a parental lock. It swallows remote-control
  * keys so nothing underneath can be watched or navigated.
  */
 class BlockOverlay(private val ctx: Context) {
@@ -37,7 +39,7 @@ class BlockOverlay(private val ctx: Context) {
         val frame = object : FrameLayout(ctx) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean = true // block all keys
         }.apply {
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(Color.rgb(18, 18, 20))
             isFocusable = true
             isFocusableInTouchMode = true
         }
@@ -46,9 +48,14 @@ class BlockOverlay(private val ctx: Context) {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
         }
-        column.addView(text("🔒", 72f, Color.WHITE))
-        titleView = text(title, 40f, Color.WHITE, bold = true).also { column.addView(it) }
-        subtitleView = text(subtitle, 22f, Color.LTGRAY).also { column.addView(it) }
+        val iconPx = (120 * ctx.resources.displayMetrics.density).toInt()
+        column.addView(
+            ImageView(ctx).apply { setImageResource(R.drawable.ic_wifi_off) },
+            LinearLayout.LayoutParams(iconPx, iconPx).apply { gravity = Gravity.CENTER_HORIZONTAL },
+        )
+        titleView = text(title, 34f, Color.WHITE, bold = true).also { column.addView(it) }
+        subtitleView = text(subtitle, 20f, Color.rgb(170, 170, 170)).also { column.addView(it) }
+        column.addView(text("Kode kesalahan: NET-0x1F", 14f, Color.rgb(110, 110, 110)))
         frame.addView(
             column,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),

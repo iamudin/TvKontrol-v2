@@ -373,16 +373,12 @@ class ControlService : Service() {
 
     // ------------------------------------------------------------------ helpers
 
-    private fun title(reason: String) = when (reason) {
-        "timer" -> "Waktu menonton sudah selesai"
-        "limit" -> "Batas nonton hari ini sudah habis"
-        else -> "TV dimatikan dari HP"
-    }
+    // The block screen deliberately looks like a network outage, whatever the reason.
+    @Suppress("UNUSED_PARAMETER")
+    private fun title(reason: String) = "Tidak ada koneksi internet"
 
-    private fun subtitle() = if (dpm.isAdminActive(admin))
-        "Layar akan mati sebentar lagi. Minta izin orang tua untuk menyalakannya."
-    else
-        "Minta izin orang tua untuk menyalakannya lagi."
+    private fun subtitle() =
+        "Periksa kabel jaringan atau router Wi-Fi Anda.\nMencoba menghubungkan kembali…"
 
     private fun serverNow() = System.currentTimeMillis() + serverOffset
 
