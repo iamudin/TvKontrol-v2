@@ -55,8 +55,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tvkontrol.mobile.MainViewModel
+import com.tvkontrol.mobile.Session
 import com.tvkontrol.mobile.TvState
 import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun App(vm: MainViewModel) {
@@ -202,6 +207,7 @@ private fun ControlScreen(vm: MainViewModel, onAdd: () -> Unit) {
                 PowerButton(s, enabled = !busy, onClick = vm::togglePower)
                 LimitCard(s, vm)
                 TimerCard(s, serverNow = now + offset, vm = vm)
+                HistoryCard(s, serverNow = now + offset)
                 if (s.online && (!s.hasAdmin || !s.hasOverlay)) PermissionHint(s)
             }
         }
@@ -368,4 +374,81 @@ private fun fmtCountdown(ms: Long): String {
     val m = (total % 3600) / 60
     val sec = total % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
+}
+
+// ---------------------------------------------------------------------------
+// Viewing history
+// ---------------------------------------------------------------------------
+
+private val ID = Locale("id", "ID")
+
+@Composable
+private fun HistoryCard(s: TvState, serverNow: Long) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+
+    // A session is only "live" while the TV is actually reachable.
+    val sessions = s.sessions
+        .map { if (it.ongoing && !s.online) it.copy(ongoing = false) else it }
+        .filter { it.ongoing || it.end - it.start >= 60_000 }
+    val shown = if (showAll) sessions else sessions.take(15)
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("📋  Riwayat TV menyala", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (sessions.isEmpty()) {
+                Text("Belum ada catatan.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                return@Column
+            }
+
+            fun durationOf(x: Session) = (if (x.ongoing) serverNow else x.end) - x.start
+            shown.groupBy { dayKey(it.start) }.forEach { (_, day) ->
+                val total = sessions.filter { dayKey(it.start) == dayKey(day.first().start) }.sumOf(::durationOf)
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text(dayLabel(day.first().start, serverNow), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("Total ${fmtDuration(total)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                day.forEach { x ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${clock(x.start)} – " + if (x.ongoing) "sekarang" else clock(x.end),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            fmtDuration(durationOf(x)),
+                            fontWeight = FontWeight.Medium,
+                            color = if (x.ongoing) OnGreen else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+            if (sessions.size > shown.size) {
+                TextButton(onClick = { showAll = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text("Tampilkan semua (${sessions.size})")
+                }
+            }
+            Text(
+                "Disimpan 30 hari terakhir.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun clock(ms: Long) = SimpleDateFormat("HH:mm", ID).format(Date(ms))
+
+private fun dayKey(ms: Long) = SimpleDateFormat("yyyy-MM-dd", ID).format(Date(ms))
+
+private fun dayLabel(ms: Long, now: Long): String {
+    val yesterday = Calendar.getInstance().apply { timeInMillis = now; add(Calendar.DAY_OF_YEAR, -1) }.timeInMillis
+    return when (dayKey(ms)) {
+        dayKey(now) -> "Hari ini"
+        dayKey(yesterday) -> "Kemarin"
+        else -> SimpleDateFormat("EEEE, d MMM", ID).format(Date(ms))
+    }
+}
+
+private fun fmtDuration(ms: Long): String {
+    val min = (ms / 60_000).toInt().coerceAtLeast(0)
+    return if (min < 1) "< 1 mnt" else fmtMin(min)
 }

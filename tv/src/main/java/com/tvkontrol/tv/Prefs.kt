@@ -31,4 +31,17 @@ class Prefs(context: Context) {
     var pairExpiresAt: Long
         get() = p.getLong("pairExpiresAt", 0)
         set(v) = p.edit().putLong("pairExpiresAt", v).apply()
+
+    /** Current viewing session (server-time ms). sessionStart == 0 means no open session. */
+    var sessionStart: Long
+        get() = p.getLong("sessionStart", 0)
+        set(v) = p.edit().putLong("sessionStart", v).apply()
+
+    var sessionEnd: Long
+        get() = p.getLong("sessionEnd", 0)
+        set(v) = p.edit().putLong("sessionEnd", v).apply()
+
+    var sessionKey: String?
+        get() = p.getString("sessionKey", null)
+        set(v) = p.edit().putString("sessionKey", v).apply()
 }

@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
+/** One period the TV was on and watchable (server-time ms). */
+data class Session(val start: Long, val end: Long, val ongoing: Boolean)
+
 /** Snapshot of one TV as seen by the phone. */
 data class TvState(
     val denied: Boolean = false,
@@ -30,6 +33,8 @@ data class TvState(
     val extraMin: Int = 0,
     val extraDate: String? = null,
     val sleepTimerEndAt: Long = 0,
+    // viewing history, newest first
+    val sessions: List<Session> = emptyList(),
 ) {
     val isOn: Boolean get() = online && screenOn && !blocked
 
@@ -139,6 +144,10 @@ object Repo {
             extraMin = se.long("extraMin").toInt(),
             extraDate = se.str("extraDate"),
             sleepTimerEndAt = se.long("sleepTimerEndAt"),
+            sessions = s.child("sessions").children
+                .map { Session(it.long("start"), it.long("end"), it.bool("ongoing")) }
+                .filter { it.start > 0 }
+                .sortedByDescending { it.start },
         )
     }
 }

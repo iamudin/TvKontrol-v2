@@ -56,6 +56,8 @@ class ControlService : Service() {
         private const val SLEEP_DELAY_MS = 10_000L          // show the message briefly, then sleep
         private const val PAIR_CODE_TTL_MS = 10 * 60_000L
         private const val TIMER_GRACE_MS = 30 * 60_000L     // ignore timers that expired long ago
+        private const val SESSION_GAP_MS = 90_000L          // longer silence = TV was off, start a new session
+        private const val SESSION_KEEP_MS = 30L * 24 * 60 * 60_000L
 
         fun start(ctx: Context, action: String? = null) {
             val i = Intent(ctx, ControlService::class.java).setAction(action)
@@ -90,6 +92,7 @@ class ControlService : Service() {
             accumulate()
             evaluate()
             pushState()
+            updateSession()
             handler.postDelayed(this, TICK_MS)
         }
     }
@@ -104,6 +107,7 @@ class ControlService : Service() {
             accumulate()
             if (i.action == Intent.ACTION_SCREEN_ON) evaluate(force = true)
             pushState(force = true)
+            updateSession()
         }
     }
 
@@ -199,6 +203,8 @@ class ControlService : Service() {
             })
 
             ready = true
+            updateSession()
+            pruneSessions(ref)
             val code = prefs.pairCode
             if (code == null || prefs.pairExpiresAt < serverNow()) {
                 newPairCode()
@@ -315,6 +321,7 @@ class ControlService : Service() {
         if (changed || force || !overlay.isShowing) {
             overlay.show(title(reason), subtitle())
             pauseMedia()
+            updateSession()
         }
         if (pm.isInteractive && !sleepPending) {
             sleepPending = true
@@ -329,6 +336,59 @@ class ControlService : Service() {
         handler.removeCallbacks(sleepRunnable)
         sleepPending = false
         releaseAudio()
+        updateSession()
+    }
+
+    // ------------------------------------------------------------------ viewing sessions
+
+    /**
+     * Records each period the TV was on and watchable (screen on, not blocked) under
+     * devices/{id}/sessions/{key} = {start, end, ongoing}, so the phone can list them.
+     */
+    private fun updateSession() {
+        val watching = pm.isInteractive && blockReason == null
+        val now = serverNow()
+        val start = prefs.sessionStart
+        val recent = now - prefs.sessionEnd < SESSION_GAP_MS
+
+        if (watching) {
+            if (start != 0L && !recent) {
+                // The TV was off (power cut / reboot) since we last saw it: close the old session.
+                writeSession(ongoing = false)
+                prefs.sessionStart = 0
+            }
+            if (prefs.sessionStart == 0L) {
+                prefs.sessionStart = now
+                prefs.sessionKey = null
+            }
+            prefs.sessionEnd = now
+            writeSession(ongoing = true)
+        } else if (start != 0L) {
+            if (recent) prefs.sessionEnd = now
+            if (writeSession(ongoing = false)) prefs.sessionStart = 0
+        }
+    }
+
+    /** Returns false if not connected yet (the session stays open locally and is written later). */
+    private fun writeSession(ongoing: Boolean): Boolean {
+        val ref = deviceRef ?: return false
+        val sessions = ref.child("sessions")
+        val key = prefs.sessionKey ?: sessions.push().key!!.also { prefs.sessionKey = it }
+        sessions.child(key).setValue(
+            mapOf("start" to prefs.sessionStart, "end" to prefs.sessionEnd, "ongoing" to ongoing)
+        )
+        return true
+    }
+
+    /** Drops sessions older than 30 days. */
+    private fun pruneSessions(ref: DatabaseReference) {
+        scope.launch {
+            runCatching {
+                val cutoff = serverNow() - SESSION_KEEP_MS
+                ref.child("sessions").orderByChild("start").endAt(cutoff.toDouble())
+                    .get().await().children.forEach { it.ref.removeValue() }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ device actions

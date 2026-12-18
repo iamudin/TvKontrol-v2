@@ -20,6 +20,10 @@
         "settings": {
           ".write": "auth != null && (root.child('devices/' + $deviceId + '/tvUid').val() === auth.uid || root.child('devices/' + $deviceId + '/owners/' + auth.uid).exists())"
         },
+        "sessions": {
+          ".indexOn": ["start"],
+          ".write": "auth != null && root.child('devices/' + $deviceId + '/tvUid').val() === auth.uid"
+        },
         "command": {
           ".write": "auth != null && root.child('devices/' + $deviceId + '/owners/' + auth.uid).exists()"
         },
