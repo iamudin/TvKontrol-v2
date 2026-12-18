@@ -206,9 +206,10 @@ class ControlService : Service() {
                 TvStatus.ui.value = TvStatus.ui.value.copy(pairCode = code, pairExpiresAt = prefs.pairExpiresAt)
             }
         } catch (e: Exception) {
+            android.util.Log.e("TvKontrol", "connect failed", e)
             TvStatus.ui.value = TvStatus.ui.value.copy(
                 connected = false,
-                error = "Tidak bisa terhubung ke server. Mencoba lagi…",
+                error = "Tidak bisa terhubung ke server. Mencoba lagi…\n(${e.javaClass.simpleName}: ${e.message})",
             )
             handler.postDelayed({ scope.launch { connect() } }, 30_000)
         }
