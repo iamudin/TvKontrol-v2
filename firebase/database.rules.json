@@ -1,0 +1,35 @@
+{
+  "rules": {
+    "pairCodes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('expiresAt').val() < now || root.child('devices/' + data.child('deviceId').val() + '/tvUid').val() === auth.uid) && (!newData.exists() || root.child('devices/' + newData.child('deviceId').val() + '/tvUid').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['deviceId', 'expiresAt']) && $code.matches(/^[0-9]{6}$/)"
+      }
+    },
+    "devices": {
+      "$deviceId": {
+        ".read": "auth != null && (data.child('tvUid').val() === auth.uid || data.child('owners/' + auth.uid).exists())",
+
+        "tvUid": {
+          ".write": "auth != null && newData.val() === auth.uid && (!data.exists() || data.val() === auth.uid)"
+        },
+        "state": {
+          ".write": "auth != null && root.child('devices/' + $deviceId + '/tvUid').val() === auth.uid"
+        },
+        "settings": {
+          ".write": "auth != null && (root.child('devices/' + $deviceId + '/tvUid').val() === auth.uid || root.child('devices/' + $deviceId + '/owners/' + auth.uid).exists())"
+        },
+        "command": {
+          ".write": "auth != null && root.child('devices/' + $deviceId + '/owners/' + auth.uid).exists()"
+        },
+        "owners": {
+          ".write": "auth != null && root.child('devices/' + $deviceId + '/tvUid').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (root.child('pairCodes/' + newData.val() + '/deviceId').val() === $deviceId && root.child('pairCodes/' + newData.val() + '/expiresAt').val() > now))"
+          }
+        }
+      }
+    }
+  }
+}
